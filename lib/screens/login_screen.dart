@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'account_gate_screen.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/auth_widgets.dart';
@@ -6,6 +9,8 @@ import 'forgot_password_screen.dart';
 import 'sign_up_screen.dart';
 
 import '../auth/auth_navigation.dart';
+import '../auth/supabase_auth_service.dart';
+import 'connected_recovery_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -72,11 +77,59 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
+    if (MilexAuth.configured) {
+      setState(() => _openingHome = true);
+      try {
+        await MilexAuth.login(_phone.text.trim(), _password.text);
+        await MilexAuth.accountType();
+      } catch (_) {
+        if (mounted) {
+          setState(() => _openingHome = false);
+          _message('Unable to log in. Check your email and password.');
+        }
+        return;
+      }
+      if (!mounted) return;
+    }
     _password.clear();
     setState(() => _openingHome = true);
-    await DemoNavigation.openHome(context);
+    if (MilexAuth.configured) {
+      await Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const AccountGateScreen()),
+        (_) => false,
+      );
+    } else {
+      await DemoNavigation.openHome(context);
+    }
     if (mounted) {
       setState(() => _openingHome = false);
+    }
+  }
+
+  Future<void> _googleLogin() async {
+    if (!MilexAuth.configured) {
+      _message('Google Sign-In is not available in Demo Mode.');
+      return;
+    }
+    if (_openingHome) return;
+    setState(() => _openingHome = true);
+    try {
+      await MilexAuth.signInWithGoogle();
+      if (!mounted) return;
+      await Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const AccountGateScreen()),
+        (_) => false,
+      );
+    } on GoogleLoginFailure catch (error) {
+      if (mounted) _message(error.message);
+    } catch (_) {
+      if (mounted) {
+        _message(
+          'Google Sign-In could not finish. Check your connection and try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingHome = false);
     }
   }
 
@@ -90,8 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _social(String provider, Widget icon) => SizedBox(
     width: double.infinity,
     child: ElevatedButton.icon(
-      onPressed: () =>
-          _message('Google Sign-In is not available in Demo Mode.'),
+      onPressed: _openingHome ? null : _googleLogin,
       icon: icon,
       label: Text('Continue with $provider'),
       style: ElevatedButton.styleFrom(
@@ -140,17 +192,32 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: TextStyle(fontSize: 14, color: authMuted),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'Development-only demo login. No real account or authenticated session. Remember Me saves only this checkbox preference.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: authMuted, fontSize: 12),
-                        ),
+                        if (!MilexAuth.configured)
+                          const Text(
+                            'Development-only demo login. No real account or authenticated session. Remember Me saves only this checkbox preference.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: authMuted, fontSize: 12),
+                          ),
                         const SizedBox(height: 20),
-                        AuthPhoneField(
-                          controller: _phone,
-                          code: _code,
-                          onChanged: (value) => setState(() => _code = value),
-                        ),
+                        if (MilexAuth.configured)
+                          TextFormField(
+                            controller: _phone,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            decoration: authDecoration('Email'),
+                            validator: (value) =>
+                                value == null ||
+                                    !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                        .hasMatch(value.trim())
+                                ? 'Enter a valid email'
+                                : null,
+                          )
+                        else
+                          AuthPhoneField(
+                            controller: _phone,
+                            code: _code,
+                            onChanged: (value) => setState(() => _code = value),
+                          ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _password,
@@ -207,14 +274,26 @@ class _LoginScreenState extends State<LoginScreen> {
                             const Spacer(),
                             Flexible(
                               child: TextButton(
-                                onPressed: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => ForgotPasswordScreen(
-                                      phoneNumber: _phone.text,
-                                      countryCode: _code,
+                                onPressed: () {
+                                  if (MilexAuth.configured) {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => ConnectedRecoveryScreen(
+                                          initialEmail: _phone.text.trim(),
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => ForgotPasswordScreen(
+                                        phoneNumber: _phone.text,
+                                        countryCode: _code,
+                                      ),
                                     ),
-                                  ),
-                                ),
+                                  );
+                                },
                                 child: const Text(
                                   'Forgot Password?',
                                   style: TextStyle(
@@ -247,9 +326,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Text(
-                                    'Demo Login',
-                                    style: TextStyle(
+                                : Text(
+                                    MilexAuth.configured
+                                        ? 'Log In'
+                                        : 'Demo Login',
+                                    style: const TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.bold,
                                     ),

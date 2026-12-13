@@ -46,3 +46,22 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local dependencies and generated output (including nested Android builds)
+node_modules/
+**/build/
+
+# APKs are distributed separately as GitHub Release assets.
+*.apk
+*.aab
+
+# Local environment and signing credentials; only placeholder templates may be shared.
+.env
+.env.*
+!.env.example
+!.env.template
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pfx

@@ -6,6 +6,7 @@ import '../models/car_model.dart';
 import '../services/demo_session.dart';
 import '../widgets/demo_widgets.dart';
 import 'secure_payment_screen.dart';
+import '../auth/supabase_auth_service.dart';
 
 class BookingSummaryScreen extends StatefulWidget {
   const BookingSummaryScreen({
@@ -85,12 +86,14 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     initialValue: pickup ? _draft.pickupLocation : _draft.dropoffLocation,
     isExpanded: true,
     decoration: InputDecoration(
-      labelText: pickup ? 'Pickup location (demo)' : 'Drop-off location (demo)',
+      labelText: pickup ? 'Pickup location' : 'Drop-off location',
       prefixIcon: const Icon(Icons.location_on_outlined),
     ),
-    items: demoPickupLocations
-        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-        .toList(),
+    items: {
+      widget.car.location,
+      ...widget.session.cars.cars.map((car) => car.location),
+      if (!MilexAuth.configured) ...demoPickupLocations,
+    }.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
     onChanged: (value) {
       if (value != null) {
         setState(() {
@@ -121,8 +124,10 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       },
     ),
     children: [
-      const DemoNotice(
-        'LOCAL DEMO ONLY - sample rental quote. No real reservation or payment.',
+      DemoNotice(
+        MilexAuth.configured
+            ? 'Booking requests are saved for Owner approval. Payment is simulated. The server verifies price and availability.'
+            : 'LOCAL DEMO ONLY - sample rental quote. No real reservation or payment.',
       ),
       DemoVehicle(widget.car),
       DemoPanel(

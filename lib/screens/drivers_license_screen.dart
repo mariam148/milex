@@ -5,6 +5,8 @@ import '../services/profile_photo_picker.dart';
 import '../widgets/onboarding_photo_input.dart';
 import '../widgets/onboarding_widgets.dart';
 import 'current_address_screen.dart';
+import '../auth/supabase_auth_service.dart';
+import '../services/onboarding_store.dart';
 
 class DriversLicenseScreen extends StatefulWidget {
   const DriversLicenseScreen({super.key, required this.data, this.photoPicker});
@@ -16,6 +18,17 @@ class DriversLicenseScreen extends StatefulWidget {
 
 class _DriversLicenseScreenState extends State<DriversLicenseScreen> {
   final _form = GlobalKey<FormState>();
+  late final _autosaver = DraftAutosaver(widget.data, 'license', _saveError);
+  void _saveError() {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save your draft. Check your connection.'),
+        ),
+      );
+    }
+  }
+
   late final _date = TextEditingController(
     text: _format(widget.data.expirationDate),
   );
@@ -40,6 +53,7 @@ class _DriversLicenseScreenState extends State<DriversLicenseScreen> {
     setState(() {
       widget.data.expirationDate = date;
       _date.text = _format(date);
+      _autosaver.changed();
     });
   }
 
@@ -54,6 +68,24 @@ class _DriversLicenseScreenState extends State<DriversLicenseScreen> {
     );
     if (!valid || _photoError != null) return;
     setState(() => _navigating = true);
+    if (MilexAuth.configured) {
+      try {
+        await _autosaver.advance('address');
+      } catch (_) {
+        if (mounted) {
+          setState(() => _navigating = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not save your progress. Check your connection and try again.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => CurrentAddressScreen(data: widget.data),
@@ -64,6 +96,7 @@ class _DriversLicenseScreenState extends State<DriversLicenseScreen> {
 
   @override
   void dispose() {
+    _autosaver.dispose();
     _date.dispose();
     super.dispose();
   }
@@ -90,7 +123,10 @@ class _DriversLicenseScreenState extends State<DriversLicenseScreen> {
               ),
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.next,
-              onChanged: (value) => widget.data.licenseNumber = value,
+              onChanged: (value) {
+                widget.data.licenseNumber = value;
+                _autosaver.changed();
+              },
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Please enter your license number'
                   : null,
@@ -100,8 +136,10 @@ class _DriversLicenseScreenState extends State<DriversLicenseScreen> {
             label: 'Issuing Country',
             child: OnboardingCountryField(
               value: widget.data.issuingCountry,
-              onChanged: (value) =>
-                  setState(() => widget.data.issuingCountry = value),
+              onChanged: (value) => setState(() {
+                widget.data.issuingCountry = value;
+                _autosaver.changed();
+              }),
             ),
           ),
           OnboardingField(
@@ -134,8 +172,10 @@ class _DriversLicenseScreenState extends State<DriversLicenseScreen> {
                   label: 'Front Side',
                   bytes: widget.data.licenseFront,
                   picker: widget.photoPicker,
-                  onChanged: (bytes) =>
-                      setState(() => widget.data.licenseFront = bytes),
+                  onChanged: (bytes) => setState(() {
+                    widget.data.licenseFront = bytes;
+                    _autosaver.changed();
+                  }),
                 ),
               ),
               const SizedBox(width: 12),
@@ -144,8 +184,10 @@ class _DriversLicenseScreenState extends State<DriversLicenseScreen> {
                   label: 'Back Side',
                   bytes: widget.data.licenseBack,
                   picker: widget.photoPicker,
-                  onChanged: (bytes) =>
-                      setState(() => widget.data.licenseBack = bytes),
+                  onChanged: (bytes) => setState(() {
+                    widget.data.licenseBack = bytes;
+                    _autosaver.changed();
+                  }),
                 ),
               ),
             ],

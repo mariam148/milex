@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../data/demo_inventory.dart';
 import '../models/car_filters.dart';
 import '../repositories/car_repository.dart';
 import '../widgets/home_widgets.dart';
@@ -210,12 +209,13 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        for (final category in carCategories)
+                        for (final category
+                            in widget.repository.categories.keys)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: CarCategoryTile(
                               name: category,
-                              image: demoCategories[category]!,
+                              image: widget.repository.categories[category]!,
                               selected: _category == category,
                               onTap: () => setState(
                                 () => _category = _category == category
@@ -292,11 +292,20 @@ class _FiltersScreenState extends State<FiltersScreen> {
                           prefixIcon: Icon(Icons.location_on_outlined),
                           labelText: 'Demo pickup zone',
                         ),
-                        items: ['Any location', ...demoPickupLocations]
-                            .map(
-                              (v) => DropdownMenuItem(value: v, child: Text(v)),
-                            )
-                            .toList(),
+                        items:
+                            [
+                                  'Any location',
+                                  ...widget.repository.cars
+                                      .map((car) => car.location)
+                                      .toSet(),
+                                ]
+                                .map(
+                                  (v) => DropdownMenuItem(
+                                    value: v,
+                                    child: Text(v),
+                                  ),
+                                )
+                                .toList(),
                         onChanged: (v) => setState(
                           () => _pickup = v == 'Any location' ? null : v,
                         ),

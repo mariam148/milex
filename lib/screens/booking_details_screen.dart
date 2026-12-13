@@ -19,12 +19,16 @@ class BookingDetailsScreen extends StatelessWidget {
     return DemoPage(
       title: 'Booking Details',
       children: [
-        const DemoNotice(
-          'Local demo booking. No external transaction or reservation.',
+        DemoNotice(
+          booking.id == null
+              ? 'Local demo booking. No external transaction or reservation.'
+              : 'Saved booking request. Payment, GPS and vehicle diagnostics are simulated.',
         ),
         DemoVehicle(draft.car),
         Text(booking.reference),
-        Text('Status: ${booking.statusAt(DateTime.now()).name} (demo)'),
+        Text(
+          'Status: ${booking.serverStatus ?? '${booking.statusAt(DateTime.now()).name} (demo)'}',
+        ),
         Text(
           'Pickup: ${demoDate(draft.pickup)}\nReturn: ${demoDate(draft.returnAt)}\nFrom: ${draft.pickupLocation}\nTo: ${draft.dropoffLocation}',
           style: const TextStyle(height: 1.8),

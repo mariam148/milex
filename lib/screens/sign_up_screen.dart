@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../models/onboarding_data.dart';
 import 'profile_photo_screen.dart';
 import 'login_screen.dart';
+import 'account_gate_screen.dart';
 
 import '../auth/auth_navigation.dart';
+import '../auth/supabase_auth_service.dart';
 
 import '../widgets/auth_widgets.dart';
 
@@ -22,12 +24,51 @@ class _SignUpScreenState extends State<SignUpScreen> {
   static const Color hintColor = Color(0xFF8B8B98);
 
   final _formKey = GlobalKey<FormState>();
-  final _onboardingData = OnboardingData();
+  OnboardingData _onboardingData = OnboardingData();
   bool _openingOnboarding = false;
+
+  Future<void> _googleLogin() async {
+    if (!MilexAuth.configured) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Google Sign-In is not available in Demo Mode.'),
+        ),
+      );
+      return;
+    }
+    if (_openingOnboarding) return;
+    setState(() => _openingOnboarding = true);
+    try {
+      await MilexAuth.signInWithGoogle();
+      if (!mounted) return;
+      await Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const AccountGateScreen()),
+        (_) => false,
+      );
+    } on GoogleLoginFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Google Sign-In could not finish. Check your connection and try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingOnboarding = false);
+    }
+  }
 
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
   final passwordController = TextEditingController();
+  final emailController = TextEditingController();
 
   bool showPassword = false;
   String countryCode = '+20';
@@ -38,6 +79,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     nameController.dispose();
     phoneController.dispose();
     passwordController.dispose();
+    emailController.dispose();
     super.dispose();
   }
 
@@ -107,6 +149,45 @@ class _SignUpScreenState extends State<SignUpScreen> {
     }
     if (!_formKey.currentState!.validate()) {
       return;
+    }
+    if (MilexAuth.configured) {
+      setState(() => _openingOnboarding = true);
+      try {
+        final response = await MilexAuth.register(
+          email: emailController.text.trim(),
+          password: passwordController.text,
+          name: nameController.text.trim(),
+          phone: '$countryCode${phoneController.text.trim()}',
+          country: country!,
+        );
+        if (!mounted) return;
+        if (response.session == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Check your email to confirm your account, then log in.',
+              ),
+            ),
+          );
+          setState(() => _openingOnboarding = false);
+          return;
+        }
+        await MilexAuth.accountType();
+        if (!mounted) return;
+        _onboardingData = MilexAuth.sessionDraft();
+      } catch (_) {
+        if (mounted) {
+          setState(() => _openingOnboarding = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Registration failed. Check your details and try again.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
     }
     _onboardingData.fullName = nameController.text.trim();
     _onboardingData.phoneNumber = '$countryCode${phoneController.text.trim()}';
@@ -186,6 +267,25 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         ),
 
                         const SizedBox(height: 11),
+
+                        if (MilexAuth.configured) ...[
+                          TextFormField(
+                            controller: emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            decoration: inputDecoration(
+                              'Email',
+                              Icons.email_outlined,
+                            ),
+                            validator: (value) =>
+                                value == null ||
+                                    !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                        .hasMatch(value.trim())
+                                ? 'Enter a valid email'
+                                : null,
+                          ),
+                          const SizedBox(height: 11),
+                        ],
 
                         // PHONE COUNTRY CODE + PHONE NUMBER
                         Row(
@@ -373,14 +473,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         const SizedBox(height: 19),
 
                         // SIGN UP BUTTON
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            'LOCAL DEMO MODE: Preview onboarding. No real account is created.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: hintColor, fontSize: 12),
+                        if (!MilexAuth.configured)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'LOCAL DEMO MODE: Preview onboarding. No real account is created.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: hintColor, fontSize: 12),
+                            ),
                           ),
-                        ),
                         SizedBox(
                           width: double.infinity,
                           height: 47,
@@ -434,16 +535,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         socialButton(
                           label: 'Continue with Google',
                           icon: const GoogleLogo(),
-                          onPressed: _openingOnboarding
-                              ? null
-                              : () => ScaffoldMessenger.of(context)
-                                    .showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Google Sign-In is not available in Demo Mode.',
-                                        ),
-                                      ),
-                                    ),
+                          onPressed: _openingOnboarding ? null : _googleLogin,
                         ),
 
                         const SizedBox(height: 23),

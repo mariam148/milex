@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/onboarding_data.dart';
 import '../widgets/onboarding_widgets.dart';
 import '../auth/auth_navigation.dart';
+import '../auth/supabase_auth_service.dart';
+import '../services/onboarding_store.dart';
 
 class CurrentAddressScreen extends StatefulWidget {
   const CurrentAddressScreen({super.key, required this.data});
@@ -13,6 +15,23 @@ class CurrentAddressScreen extends StatefulWidget {
 
 class _CurrentAddressScreenState extends State<CurrentAddressScreen> {
   final _form = GlobalKey<FormState>();
+  late final _autosaver = DraftAutosaver(widget.data, 'address', _saveError);
+  void _saveError() {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save your draft. Check your connection.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _autosaver.dispose();
+    super.dispose();
+  }
+
   bool _navigating = false;
   Widget _field(
     String label,
@@ -24,7 +43,10 @@ class _CurrentAddressScreenState extends State<CurrentAddressScreen> {
     label: label,
     child: TextFormField(
       initialValue: value,
-      onChanged: change,
+      onChanged: (value) {
+        change(value);
+        _autosaver.changed();
+      },
       decoration: InputDecoration(hintText: hint),
       textInputAction: TextInputAction.next,
       textCapitalization: postal
@@ -61,6 +83,24 @@ class _CurrentAddressScreenState extends State<CurrentAddressScreen> {
 
     FocusScope.of(context).unfocus();
     setState(() => _navigating = true);
+    if (MilexAuth.configured) {
+      try {
+        await _autosaver.advance('complete');
+      } catch (_) {
+        if (mounted) {
+          setState(() => _navigating = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not save your progress. Check your connection and try again.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+    }
     await DemoNavigation.openHome(context, data: widget.data);
     if (mounted) setState(() => _navigating = false);
   }
@@ -82,7 +122,10 @@ class _CurrentAddressScreenState extends State<CurrentAddressScreen> {
             label: 'Country',
             child: OnboardingCountryField(
               value: widget.data.country,
-              onChanged: (value) => setState(() => widget.data.country = value),
+              onChanged: (value) => setState(() {
+                widget.data.country = value;
+                _autosaver.changed();
+              }),
             ),
           ),
           _field(

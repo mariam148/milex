@@ -17,7 +17,7 @@ class BookingConfirmedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final draft = booking.details;
     return DemoPage(
-      title: 'Booking Confirmed',
+      title: booking.id == null ? 'Booking Confirmed' : 'Request Submitted',
       footer: DemoAction(
         'View My Booking',
         onPressed: () {
@@ -51,13 +51,15 @@ class BookingConfirmedScreen extends StatelessWidget {
             ),
           ),
         ),
-        const Text(
-          'Booking Confirmed!',
+        Text(
+          booking.id == null ? 'Booking Confirmed!' : 'Request Submitted!',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
         ),
-        const DemoNotice(
-          'Demo booking - no real reservation or payment was made.',
+        DemoNotice(
+          booking.id == null
+              ? 'Demo booking - no real reservation or payment was made.'
+              : 'Saved to your account. Awaiting Owner approval; payment is simulated and no money was charged.',
         ),
         DemoVehicle(draft.car),
         DemoPanel(

@@ -58,6 +58,8 @@ class _HomeScreenState extends State<HomeScreen> {
     DemoNavigation.useSession(_session);
     _session.showBookings = _showBookings;
     _session.addListener(_refresh);
+    _repository.load();
+    _session.bookings.load();
   }
 
   void _showBookings() {
@@ -152,6 +154,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final cars = _repository.search(query: _query);
     final categoryHeight = 44 + MediaQuery.textScalerOf(context).scale(9) * 1.4;
     return [
+      if (_repository.loading) const LinearProgressIndicator(),
+      if (_repository.error != null)
+        ListTile(
+          title: Text(_repository.error!),
+          trailing: TextButton(
+            onPressed: _repository.load,
+            child: const Text('Retry'),
+          ),
+        ),
       const HomeHero(),
       const SizedBox(height: 10),
       TextField(
@@ -217,10 +228,10 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView.separated(
           key: const PageStorageKey('categories'),
           scrollDirection: Axis.horizontal,
-          itemCount: demoCategories.length,
+          itemCount: _repository.categories.length,
           separatorBuilder: (_, index) => const SizedBox(width: 6),
           itemBuilder: (_, index) {
-            final entry = demoCategories.entries.elementAt(index);
+            final entry = _repository.categories.entries.elementAt(index);
             return CarCategoryTile(
               name: entry.key,
               image: entry.value,

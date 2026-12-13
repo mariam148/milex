@@ -4,6 +4,7 @@ import '../models/booking_model.dart';
 import '../services/demo_session.dart';
 import '../widgets/demo_widgets.dart';
 import 'booking_confirmed_screen.dart';
+import '../auth/supabase_auth_service.dart';
 
 class SecurePaymentScreen extends StatefulWidget {
   const SecurePaymentScreen({
@@ -20,20 +21,34 @@ class SecurePaymentScreen extends StatefulWidget {
 class _SecurePaymentScreenState extends State<SecurePaymentScreen> {
   bool _agree = false, _confirming = false;
   final _confirmationKey = Object();
-  void _confirm() {
+  Future<void> _confirm() async {
     if (!_agree || _confirming) return;
     setState(() => _confirming = true);
-    final booking = widget.session.bookings.confirm(
-      widget.draft,
-      _confirmationKey,
-    );
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            BookingConfirmedScreen(booking: booking, session: widget.session),
-      ),
-      (route) => route.isFirst,
-    );
+    try {
+      final booking = await widget.session.bookings.submit(
+        widget.draft,
+        _confirmationKey,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              BookingConfirmedScreen(booking: booking, session: widget.session),
+        ),
+        (route) => route.isFirst,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _confirming = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Booking could not be saved. Check your connection, dates and current price, then retry.',
+            ),
+          ),
+        );
+      }
+    }
   }
 
   Widget _dummy(String label, String value, {bool obscure = false}) =>
@@ -51,7 +66,11 @@ class _SecurePaymentScreenState extends State<SecurePaymentScreen> {
   Widget build(BuildContext context) => DemoPage(
     title: 'Secure Payment',
     footer: DemoAction(
-      'Pay Securely (Demo)',
+      _confirming
+          ? 'Submitting…'
+          : MilexAuth.configured
+          ? 'Submit booking request'
+          : 'Pay Securely (Demo)',
       onPressed: _agree && !_confirming ? _confirm : null,
     ),
     children: [
@@ -89,8 +108,10 @@ class _SecurePaymentScreenState extends State<SecurePaymentScreen> {
           contentPadding: EdgeInsets.zero,
           key: const ValueKey('demo-payment-consent'),
           value: _agree,
-          title: const Text(
-            'I understand this creates only a local demo booking.',
+          title: Text(
+            MilexAuth.configured
+                ? 'I agree to submit this booking request. Payment is simulated; Owner approval is required.'
+                : 'I understand this creates only a local demo booking.',
           ),
           onChanged: _confirming
               ? null

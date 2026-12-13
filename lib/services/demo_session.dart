@@ -29,9 +29,7 @@ class DemoSession extends ChangeNotifier {
     darkAppearance = true;
     bookingTab = DemoBookingStatus.upcoming;
     bookings.clear();
-    for (final car in cars.favorites) {
-      cars.toggleFavorite(car.id);
-    }
+    cars.clearLocalFavorites();
     notifyListeners();
   }
 }

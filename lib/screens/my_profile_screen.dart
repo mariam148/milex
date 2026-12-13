@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../auth/auth_navigation.dart';
@@ -32,17 +31,10 @@ class MyProfileScreen extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         minTileHeight: 48,
-        leading: Icon(
-          icon,
-          color: const Color(0xFFAA97FF),
-          size: 19,
-        ),
+        leading: Icon(icon, color: const Color(0xFFAA97FF), size: 19),
         title: Text(
           label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 13,
-          ),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
         ),
         trailing: const Icon(
           Icons.chevron_right,
@@ -60,10 +52,7 @@ class MyProfileScreen extends StatelessWidget {
     builder: (context, _) {
       final data = session.profile;
       final settings = ProfileSettingsScreen(session: session);
-      final edit = ProfileSettingsScreen(
-        session: session,
-        editProfile: true,
-      );
+      final edit = ProfileSettingsScreen(session: session, editProfile: true);
 
       final name = data.fullName.trim().isEmpty
           ? 'Demo driver'
@@ -135,8 +124,7 @@ class MyProfileScreen extends StatelessWidget {
 
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       name,
@@ -163,11 +151,13 @@ class MyProfileScreen extends StatelessWidget {
 
                                     const Row(
                                       children: [
-                                        Text(
-                                          'Edit Profile',
-                                          style: TextStyle(
-                                            color: Color(0xFFAA97FF),
-                                            fontSize: 12,
+                                        Flexible(
+                                          child: Text(
+                                            'Edit Profile',
+                                            style: TextStyle(
+                                              color: Color(0xFFAA97FF),
+                                              fontSize: 12,
+                                            ),
                                           ),
                                         ),
                                         Icon(
@@ -355,16 +345,17 @@ class MyProfileScreen extends StatelessWidget {
                         builder: (context, _) {
                           final profile = session.profile;
 
-                          final address = [
-                            profile.country,
-                            profile.city,
-                            profile.district,
-                            profile.street,
-                            profile.building,
-                          ]
-                              .whereType<String>()
-                              .where((v) => v.isNotEmpty)
-                              .join(', ');
+                          final address =
+                              [
+                                    profile.country,
+                                    profile.city,
+                                    profile.district,
+                                    profile.street,
+                                    profile.building,
+                                  ]
+                                  .whereType<String>()
+                                  .where((v) => v.isNotEmpty)
+                                  .join(', ');
 
                           return DemoPage(
                             title: 'Saved Locations',
@@ -417,12 +408,9 @@ class MyProfileScreen extends StatelessWidget {
                     TextButton(
                       child: const Text(
                         'Logout',
-                        style: TextStyle(
-                          color: Color(0xFF949BAD),
-                        ),
+                        style: TextStyle(color: Color(0xFF949BAD)),
                       ),
-                      onPressed: () =>
-                          DemoNavigation.logout(context, session),
+                      onPressed: () => DemoNavigation.logout(context, session),
                     ),
                   ],
                 ),

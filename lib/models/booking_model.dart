@@ -42,12 +42,23 @@ class BookingModel {
     required this.reference,
     required BookingDraft draft,
     required this.createdAt,
+    this.id,
+    this.serverStatus,
+    this.totalMinor,
   }) : _draft = draft.snapshot();
+  final String? id;
+  final String? serverStatus;
+  final int? totalMinor;
   final String reference;
   final DateTime createdAt;
   final BookingDraft _draft;
   BookingDraft get details => _draft.snapshot();
-  DemoBookingStatus statusAt(DateTime now) => !now.isBefore(_draft.returnAt)
+  DemoBookingStatus statusAt(DateTime now) =>
+      serverStatus == 'cancelled' || serverStatus == 'completed'
+      ? DemoBookingStatus.past
+      : serverStatus == 'pending'
+      ? DemoBookingStatus.upcoming
+      : !now.isBefore(_draft.returnAt)
       ? DemoBookingStatus.past
       : now.isBefore(_draft.pickup)
       ? DemoBookingStatus.upcoming

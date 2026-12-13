@@ -5,6 +5,8 @@ import '../services/profile_photo_picker.dart';
 import '../widgets/onboarding_photo_input.dart';
 import '../widgets/onboarding_widgets.dart';
 import 'drivers_license_screen.dart';
+import '../auth/supabase_auth_service.dart';
+import '../services/onboarding_store.dart';
 
 class ProfilePhotoScreen extends StatefulWidget {
   const ProfilePhotoScreen({super.key, this.photoPicker, this.data});
@@ -16,6 +18,23 @@ class ProfilePhotoScreen extends StatefulWidget {
 
 class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
   late final OnboardingData _data = widget.data ?? OnboardingData();
+  late final _autosaver = DraftAutosaver(_data, 'photo', _saveError);
+  void _saveError() {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save your draft. Check your connection.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _autosaver.dispose();
+    super.dispose();
+  }
+
   String? _error;
   bool _navigating = false;
   Future<void> _continue() async {
@@ -25,6 +44,24 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
       return;
     }
     setState(() => _navigating = true);
+    if (MilexAuth.configured) {
+      try {
+        await _autosaver.advance('license');
+      } catch (_) {
+        if (mounted) {
+          setState(() => _navigating = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not save your progress. Check your connection and try again.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) =>
@@ -54,6 +91,7 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
           onChanged: (bytes) => setState(() {
             _data.profilePhoto = bytes;
             _error = null;
+            _autosaver.changed();
           }),
         ),
         if (_error != null)

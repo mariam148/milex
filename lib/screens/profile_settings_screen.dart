@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/onboarding_data.dart';
 import '../services/demo_session.dart';
 import '../widgets/demo_widgets.dart';
+import '../auth/supabase_auth_service.dart';
+import '../services/onboarding_store.dart';
 
 class ProfileSettingsScreen extends StatefulWidget {
   const ProfileSettingsScreen({
@@ -17,6 +19,7 @@ class ProfileSettingsScreen extends StatefulWidget {
 }
 
 class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
+  bool _saving = false;
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(
     text: widget.session.profile.fullName,
@@ -39,23 +42,50 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     title: widget.editProfile ? 'Edit Profile' : 'Profile Settings',
     footer: widget.editProfile
         ? DemoAction(
-            'Save local profile',
-            onPressed: () {
-              if (!_form.currentState!.validate()) return;
-              final OnboardingData data = widget.session.profile;
-              data.fullName = _name.text.trim();
-              data.phoneNumber = _phone.text.trim();
-              data.country = _country;
-              data.city = _city.text.trim();
-              widget.session.profileChanged();
-              FocusScope.of(context).unfocus();
-              Navigator.of(context).pop();
-            },
+            _saving
+                ? 'Saving…'
+                : MilexAuth.configured
+                ? 'Save profile'
+                : 'Save local profile',
+            onPressed: _saving
+                ? null
+                : () async {
+                    if (!_form.currentState!.validate()) return;
+                    final OnboardingData data = widget.session.profile;
+                    data.fullName = _name.text.trim();
+                    data.phoneNumber = _phone.text.trim();
+                    data.country = _country;
+                    data.city = _city.text.trim();
+                    setState(() => _saving = true);
+                    try {
+                      if (MilexAuth.configured) {
+                        await OnboardingStore.save(data, 'complete');
+                      }
+                    } catch (_) {
+                      if (context.mounted) {
+                        setState(() => _saving = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Could not save profile. Please retry.',
+                            ),
+                          ),
+                        );
+                      }
+                      return;
+                    }
+                    if (!context.mounted) return;
+                    widget.session.profileChanged();
+                    FocusScope.of(context).unfocus();
+                    Navigator.of(context).pop();
+                  },
           )
         : null,
     children: [
-      const DemoNotice(
-        'Local demo information only. No information is uploaded or identity verified.',
+      DemoNotice(
+        MilexAuth.configured
+            ? 'Profile details are saved to your account. Driver verification remains pending.'
+            : 'Local demo information only. No information is uploaded or identity verified.',
       ),
       if (widget.editProfile)
         Form(

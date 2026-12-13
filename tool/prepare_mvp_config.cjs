@@ -1,0 +1,11 @@
+﻿const fs=require('fs'),cp=require('child_process');
+const result=cp.spawnSync('cmd.exe',['/c','npx.cmd --no-install supabase status -o json'],{encoding:'utf8'});
+if(result.status!==0) throw Error('Cannot read local Supabase status');
+const start=result.stdout.indexOf('{');const status=JSON.parse(result.stdout.slice(start));
+const anon=status.ANON_KEY || status.anon_key; const service=status.SERVICE_ROLE_KEY || status.service_role_key;
+if(!anon||!service) throw Error('Missing local keys; available names: '+Object.keys(status).join(','));
+fs.mkdirSync('.dart_tool',{recursive:true});
+fs.writeFileSync('.dart_tool/mvp-android.json',JSON.stringify({SUPABASE_URL:'http://10.0.2.2:54321',SUPABASE_ANON_KEY:anon}));
+fs.writeFileSync('.dart_tool/mvp-local.json',JSON.stringify({SUPABASE_URL:'http://127.0.0.1:54321',SUPABASE_ANON_KEY:anon}));
+fs.writeFileSync('.dart_tool/mvp-test-admin.json',JSON.stringify({url:'http://127.0.0.1:54321',key:service}));
+process.stdout.write('Local test and Android public configuration prepared in ignored .dart_tool.\n');

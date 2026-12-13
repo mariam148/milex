@@ -6,6 +6,7 @@ import '../models/booking_model.dart';
 import '../services/demo_session.dart';
 import '../widgets/demo_widgets.dart';
 import 'booking_details_screen.dart';
+import '../auth/supabase_auth_service.dart';
 
 class MyBookingsScreen extends StatefulWidget {
   const MyBookingsScreen({super.key, required this.session});
@@ -20,6 +21,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   @override
   void initState() {
     super.initState();
+    widget.session.bookings.load();
     _clock = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -41,10 +43,24 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       );
       return DemoPage(
         title: 'My Bookings',
-        children: [
-          const DemoNotice(
-            'Only bookings you create in this demo session appear here. No real rental or payment.',
+        actions: [
+          IconButton(
+            onPressed: widget.session.bookings.loading
+                ? null
+                : widget.session.bookings.load,
+            tooltip: 'Refresh bookings',
+            icon: const Icon(Icons.refresh),
           ),
+        ],
+        children: [
+          DemoNotice(
+            MilexAuth.configured
+                ? 'Your saved rental requests. Pending requests require Owner approval. Payment is simulated.'
+                : 'Only bookings you create in this demo session appear here. No real rental or payment.',
+          ),
+          if (widget.session.bookings.loading) const LinearProgressIndicator(),
+          if (widget.session.bookings.error != null)
+            Text(widget.session.bookings.error!),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -64,7 +80,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             ],
           ),
           if (bookings.isEmpty)
-            DemoPanel(child: Text('No ${_status.name} demo bookings yet.')),
+            DemoPanel(child: Text('No ${_status.name} bookings yet.')),
           for (final booking in bookings)
             DemoPanel(
               child: Column(
@@ -74,12 +90,36 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                   const SizedBox(height: 12),
                   Text(booking.reference),
                   Text(
-                    'Status: ${booking.statusAt(DateTime.now()).name} (demo)',
+                    'Status: ${booking.serverStatus ?? '${booking.statusAt(DateTime.now()).name} (demo)'}',
                   ),
                   Text(
                     '${demoDate(booking.details.pickup)}\nto ${demoDate(booking.details.returnAt)}',
                   ),
                   const SizedBox(height: 12),
+                  if (booking.serverStatus == 'pending')
+                    TextButton(
+                      onPressed: widget.session.bookings.loading
+                          ? null
+                          : () async {
+                              try {
+                                await widget.session.bookings.transition(
+                                  booking,
+                                  'cancelled',
+                                );
+                              } catch (_) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Could not cancel request. Refresh and retry.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                      child: const Text('Cancel request'),
+                    ),
                   DemoAction(
                     'View Details',
                     onPressed: () => Navigator.of(context).push(
